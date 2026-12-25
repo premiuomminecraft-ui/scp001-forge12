@@ -40,12 +40,12 @@ public class ClientEvents {
             if (camera == null) return;
 
             AABB area = camera.getBoundingBox().inflate(50);
-            List<GateGuardianEntity> guardians =
-                    new ArrayList<>(minecraft.level.getEntitiesOfClass(GateGuardianEntity.class, area));
+            List<GateGuardianEntity> guardians = new ArrayList<>(
+                    minecraft.level.getEntitiesOfClass(GateGuardianEntity.class, area));
             if (guardians.isEmpty()) return;
 
             float roll = BossCameraShake.roll(camera.getX(), camera.getY(), camera.getZ(),
-                    event.getPartialTick(), guardians);
+                    (float) event.getPartialTick(), guardians);
             event.setRoll(event.getRoll() + roll);
         }
     }

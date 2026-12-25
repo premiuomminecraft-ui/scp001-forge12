@@ -32,6 +32,7 @@ import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -59,14 +60,11 @@ public class GateGuardianEntity extends Monster {
     public static final int TRANSITION = 7;
     public static final int AWAKENING = 8;
 
-    // Tempi condivisi col rendering
     public static final int AWAKEN_END = 60;
     public static final int WINGS_SPREAD_END = 90;
 
     public static final int JUDGMENT_CHARGE = 40;
-    public static final int JUDGMENT_WAVE = 50;
     public static final int JUDGMENT_WAVES = 3;
-
     public static final float JUDGMENT_RADIUS = 26F;
 
     public static final int WRATH_CHARGE = 90;
@@ -122,7 +120,7 @@ public class GateGuardianEntity extends Monster {
     @Override
     protected void registerGoals() {
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
-               this.targetSelector.addGoal(2,
+        this.targetSelector.addGoal(2,
                 new NearestAttackableTargetGoal<>(this, Player.class, false));
     }
 
@@ -163,21 +161,15 @@ public class GateGuardianEntity extends Monster {
     }
 
     public int phaseColor() {
-        return switch (getPhase()) {
-            case 2 -> 0xFFB93C;
-            case 3 -> 0xFF5A18;
-            default -> 0xFFE8B060;
-        };
+        switch (getPhase()) {
+            case 2: return 0xFFB93C;
+            case 3: return 0xFF5A18;
+            default: return 0xFFE8B060;
+        }
     }
 
     public static double beamAngle(float time, int index) {
         return Math.toRadians(time * 0.9F + index * 90F);
-    }
-
-    public boolean judgmentActive() {
-        int t = attackTime;
-        return getAttack() == DIVINE_JUDGMENT
-                && t >= JUDGMENT_CHARGE && t < JUDGMENT_CHARGE + JUDGMENT_WAVES * 12 + 30;
     }
 
     // --------------------------------------------------------------- TICK
@@ -204,7 +196,6 @@ public class GateGuardianEntity extends Monster {
         if (judgmentCooldown > 0) judgmentCooldown--;
         if (wrathCooldown > 0) wrathCooldown--;
 
-        // Soglie delle fasi, regolabili dal file di configurazione
         if (getAttack() != TRANSITION) {
             float ratio = getHealth() / getMaxHealth();
             double two = GuardianConfig.PHASE_ONE_THRESHOLD.get();
@@ -234,10 +225,7 @@ public class GateGuardianEntity extends Monster {
         }
 
         moveAround(target);
-        if (getPhase() == 1) {
-            // In fase 1 sveglio attacca solo in mischia
-            if (tickCount % 30 == 0) approach(target);
-        }
+        if (getPhase() == 1 && tickCount % 30 == 0) approach(target);
         if (getPhase() == 3 && tickCount % 30 == 0) {
             spawnPillar(target.getX() + random.nextGaussian() * 6,
                     target.getZ() + random.nextGaussian() * 6, target.getY(), 28, 2.2F, 9F);
@@ -255,22 +243,13 @@ public class GateGuardianEntity extends Monster {
         if (nearest != null) face(nearest, 2F);
         else if (idleTicks % 200 == 0) setYRot(random.nextFloat() * 360F);
 
-        if (level() instanceof ServerLevel server && idleTicks % 20 == 0) {
-            for (ServerPlayer player : server.players()) {
-                if (distanceTo(player) < 32F
-                        && player.getY() > getY() + 8 && player.getY() < getY() + 40) {
-                    // Non attacca: osserva soltanto
-                    break;
-                }
-            }
-        }
         if (idleTicks == 40) {
             title("SCP-001", "Il Guardiano del Cancello", ChatFormatting.GOLD);
             sound(SoundEvents.BELL_RESONATE, 0.6F);
         }
     }
 
-    /** Si risveglia: usata quando viene colpito o quando il giocatore lo minaccia. */
+    /** Si risveglia: quando viene colpito. */
     public void awaken(LivingEntity cause) {
         if (isAwake()) {
             if (cause != null) setTarget(cause);
@@ -293,7 +272,6 @@ public class GateGuardianEntity extends Monster {
             awaken(living);
             return super.hurt(source, Math.min(amount, 40F));
         }
-        // Nessun colpo puo' bruciare una fase intera
         return super.hurt(source, Math.min(amount, 45F));
     }
 
@@ -331,9 +309,12 @@ public class GateGuardianEntity extends Monster {
         }
         if (getPhase() == 3 && wrathCooldown <= 0) options.add(WRATH_OF_EDEN);
 
-        if (options.stream().anyMatch(a -> a != lastAttack)) {
-            options.removeIf(a -> a == lastAttack);
+        boolean otherExists = false;
+        for (int option : options) {
+            if (option != lastAttack) otherExists = true;
         }
+        if (otherExists) options.removeIf(a -> a == lastAttack);
+
         lastAttack = options.get(random.nextInt(options.size()));
         getNavigation().stop();
         setAttack(lastAttack);
@@ -342,11 +323,11 @@ public class GateGuardianEntity extends Monster {
     private void finishAttack() {
         setAttack(IDLE);
         attackTime = 0;
-        cooldown = switch (getPhase()) {
-            case 2 -> 26;
-            case 3 -> 16;
-            default -> 40;
-        };
+        switch (getPhase()) {
+            case 2: cooldown = 26; break;
+            case 3: cooldown = 16; break;
+            default: cooldown = 40; break;
+        }
     }
 
     // --------------------------------------------------------- ATTACCHI
@@ -356,15 +337,15 @@ public class GateGuardianEntity extends Monster {
             setDeltaMovement(getDeltaMovement().scale(0.8));
         }
         switch (getAttack()) {
-            case AWAKENING -> tickAwakening();
-            case SWEEP -> tickSweep(target);
-            case CLEAVE -> tickCleave(target);
-            case DASH -> tickDash(target);
-            case PILLARS -> tickPillars(target);
-            case DIVINE_JUDGMENT -> tickJudgment();
-            case WRATH_OF_EDEN -> tickWrath();
-            case TRANSITION -> tickTransition();
-            default -> finishAttack();
+            case AWAKENING: tickAwakening(); break;
+            case SWEEP: tickSweep(target); break;
+            case CLEAVE: tickCleave(target); break;
+            case DASH: tickDash(target); break;
+            case PILLARS: tickPillars(target); break;
+            case DIVINE_JUDGMENT: tickJudgment(); break;
+            case WRATH_OF_EDEN: tickWrath(); break;
+            case TRANSITION: tickTransition(); break;
+            default: finishAttack(); break;
         }
     }
 
@@ -419,12 +400,12 @@ public class GateGuardianEntity extends Monster {
         }
     }
 
-    /** Colpo pesante dall'alto, usato in tutte le fasi. */
+    /** Colpo pesante dall'alto. */
     private void tickCleave(LivingEntity target) {
         if (target != null && attackTime < 18) face(target, 12F);
         if (attackTime == 1) sound(SoundEvents.RESPAWN_ANCHOR_CHARGE, 0.5F);
         if (attackTime == 20) {
-                        sound(SoundEvents.ANVIL_LAND, 0.6F);
+            sound(SoundEvents.ANVIL_LAND, 0.6F);
             Vec3 from = getEyePosition();
             Vec3 to = target == null ? from.add(0, -3, 0) : target.position();
             for (double d = 0; d < 6; d += 0.35) {
@@ -489,10 +470,7 @@ public class GateGuardianEntity extends Monster {
 
     // ---------------------------------------------- ABILITA' FASE 2
 
-    /**
-     * DIVINE JUDGMENT: il Guardiano si carica, poi rilascia tre onde di energia
-     * divina concentriche che colpiscono bersagli ostili in un'area larga.
-     */
+    /** DIVINE JUDGMENT: si carica, poi tre onde di energia divina concentriche. */
     private void tickJudgment() {
         getNavigation().stop();
         setDeltaMovement(getDeltaMovement().scale(0.85));
@@ -532,7 +510,6 @@ public class GateGuardianEntity extends Monster {
                     }
                 }
             } else {
-                // Le onde successive colpiscono solo i non-morti ostili
                 for (LivingEntity entity : victims(JUDGMENT_RADIUS)) {
                     if (entity instanceof Player || entity == this) continue;
                     double distance = entity.position().distanceTo(position());
@@ -549,10 +526,7 @@ public class GateGuardianEntity extends Monster {
 
     // ---------------------------------------------- ABILITA' FASE 3
 
-    /**
-     * WRATH OF EDEN: ultima abilita'. Carica a lungo, poi scatena anelli d'urto,
-     * raggi rotanti e distrugge i blocchi vicini, con danno estremo.
-     */
+    /** WRATH OF EDEN: carica, risucchia, anelli d'urto, raggi e distruzione. */
     private void tickWrath() {
         getNavigation().stop();
         setDeltaMovement(getDeltaMovement().scale(0.85));
@@ -606,10 +580,7 @@ public class GateGuardianEntity extends Monster {
             }
         }
 
-        // Distruzione dell'ambiente intorno al punto d'impatto
-        if (attackTime == WRATH_STRIKE) {
-            sculptTerrain();
-        }
+        if (attackTime == WRATH_STRIKE) sculptTerrain();
 
         if (attackTime >= WRATH_END) {
             wrathCooldown = GuardianConfig.WRATH_COOLDOWN.get() * 20;
@@ -630,10 +601,8 @@ public class GateGuardianEntity extends Monster {
                     if (distance > r || level().isEmptyBlock(pos)) continue;
                     if (level().getBlockState(pos).getDestroySpeed(level(), pos) < 0) continue;
                     if (distance > r - 1.5 && y >= 0) {
-                        // Bordo: erba che brucia
                         if (level().getBlockState(pos.above()).isAir()) {
-                            server.setBlockAndUpdate(pos.above(),
-                                    net.minecraft.world.level.block.Blocks.FIRE.defaultBlockState());
+                            server.setBlockAndUpdate(pos.above(), Blocks.FIRE.defaultBlockState());
                         }
                     } else if (y < 0 || distance < r - 2.5) {
                         server.removeBlock(pos, false);
@@ -683,7 +652,7 @@ public class GateGuardianEntity extends Monster {
     // ------------------------------------------------------------ UTILITY
 
     private float melee() {
-        return (float) GuardianConfig.MELEE_DAMAGE.get();
+        return GuardianConfig.MELEE_DAMAGE.get().floatValue();
     }
 
     private void face(LivingEntity target, float maxTurn) {

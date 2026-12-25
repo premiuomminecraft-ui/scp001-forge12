@@ -122,16 +122,8 @@ public class GateGuardianEntity extends Monster {
     @Override
     protected void registerGoals() {
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));
-        this.targetSelector.addGoal(2,
-                new NearestAttackableTargetGoal<>(this, Player.class, false, false,
-                        (living) -> {
-                            // Fase 1: il Guardiano dorme finche' non viene provocato
-                            if (getPhase() == 1) return false;
-                            if (living instanceof Player player) {
-                                return !player.isCreative() && !player.isSpectator();
-                            }
-                            return false;
-                        }));
+               this.targetSelector.addGoal(2,
+                new NearestAttackableTargetGoal<>(this, Player.class, false));
     }
 
     @Override

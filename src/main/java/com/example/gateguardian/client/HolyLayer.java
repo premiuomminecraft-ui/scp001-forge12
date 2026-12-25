@@ -45,9 +45,7 @@ public class HolyLayer extends RenderLayer<GateGuardianEntity, GateGuardianModel
         float[] scale = {1.0F, 0.84F, 0.66F};
 
         pose.pushPose();
-        // Attacco: dietro la schiena, in alto
         pose.translate(side * 0.28F, 0.6F - pair * 0.16F, 0.32F);
-        // Chiusa: ripiegata lungo il corpo. Aperta: distesa verso l'esterno
         float flap = Mth.sin(age * 0.07F - pair * 0.8F) * (8F + spread * 10F);
         pose.mulPose(Axis.YP.rotationDegrees(-side * (yaw[pair] * spread)));
         pose.mulPose(Axis.ZP.rotationDegrees(side * (1F - spread) * 34F));
@@ -104,7 +102,7 @@ public class HolyLayer extends RenderLayer<GateGuardianEntity, GateGuardianModel
         pose.popPose();
     }
 
-    /** Lama della spada, sempre visibile: spenta in Fase 1, incendiata in Fase 3. */
+    /** Lama della spada: spenta in Fase 1, incendiata in Fase 3. */
     private void blade(VertexConsumer vc, PoseStack pose, float age, int color, int phase) {
         pose.pushPose();
         getParentModel().rightArm.translateAndRotate(pose);

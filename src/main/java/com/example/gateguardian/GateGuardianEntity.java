@@ -424,7 +424,7 @@ public class GateGuardianEntity extends Monster {
         if (target != null && attackTime < 18) face(target, 12F);
         if (attackTime == 1) sound(SoundEvents.RESPAWN_ANCHOR_CHARGE, 0.5F);
         if (attackTime == 20) {
-            sound(SoundEvents.MACE_SMASH_GROUND_HEAVY, 0.6F);
+                        sound(SoundEvents.ANVIL_LAND, 0.6F);
             Vec3 from = getEyePosition();
             Vec3 to = target == null ? from.add(0, -3, 0) : target.position();
             for (double d = 0; d < 6; d += 0.35) {
